@@ -29,9 +29,6 @@ export const metadata: Metadata = {
     template: '%s | MII SHINTANI',
   },
   description: 'Japanese traditional homes and properties across Japan.',
-  alternates: {
-    canonical: './',
-  },
   openGraph: {
     type: 'website',
     siteName: 'MII SHINTANI',

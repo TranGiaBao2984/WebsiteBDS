@@ -11,7 +11,7 @@ function resolveMetaText(val: unknown): string {
     if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
       try {
         const parsed = JSON.parse(trimmed) as Record<string, unknown>;
-        return String(parsed.en || parsed.ja || '');
+        return String(parsed.en || parsed.ja || parsed.vi || '');
       } catch {
         return trimmed;
       }
@@ -20,7 +20,7 @@ function resolveMetaText(val: unknown): string {
   }
   if (typeof val === 'object') {
     const rec = val as Record<string, unknown>;
-    return String(rec.en || rec.ja || '');
+    return String(rec.en || rec.ja || rec.vi || '');
   }
   return String(val);
 }
@@ -32,31 +32,65 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { id } = await params;
   if (!id || id === 'undefined') {
-    return { title: 'Property Not Found | MII SHINTANI' };
+    return {
+      title: 'Property Not Found',
+      robots: { index: false, follow: false },
+    };
   }
 
   const property = await getPropertyById(id);
   if (!property) {
-    return { title: 'Property Not Found | MII SHINTANI' };
+    return {
+      title: 'Property Not Found',
+      robots: { index: false, follow: false },
+    };
   }
 
   const title = resolveMetaText(property.title) || 'Japan Real Estate';
   const location = resolveMetaText(property.location) || 'Japan';
-  const description =
-    resolveMetaText(property.description).slice(0, 160) ||
-    `${title} — ${location} | MII SHINTANI Real Estate Advisory`;
+  const rawDesc = resolveMetaText(property.description);
+
+  const priceText = property.price_yen
+    ? `¥${Number(property.price_yen).toLocaleString('en-US')}`
+    : property.price
+      ? `$${Number(property.price).toLocaleString('en-US')}`
+      : '';
+
+  const highlights = [property.layout, property.building_size, priceText, location]
+    .filter(Boolean)
+    .join(' • ');
+
+  const description = (
+    [highlights, rawDesc].filter(Boolean).join(' — ') ||
+    `${title} — ${location} | MII SHINTANI Real Estate Advisory`
+  ).slice(0, 160);
+
   const coverImage =
     Array.isArray(property.images) && property.images.length > 0
       ? property.images[0]
       : undefined;
 
+  const pageUrl = `https://myrealestate.estate/properties/${id}`;
+
   return {
-    title: `${title} | MII SHINTANI`,
+    title, // Tự động ghép thành "<title> | MII SHINTANI" theo template ở app/layout.tsx
     description,
+    alternates: {
+      canonical: `/properties/${id}`,
+    },
     openGraph: {
+      type: 'article',
+      siteName: 'MII SHINTANI',
       title: `${title} — ${location}`,
       description,
-      images: coverImage ? [{ url: coverImage }] : undefined,
+      url: pageUrl,
+      images: coverImage ? [{ url: coverImage, alt: title }] : undefined,
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: `${title} — ${location}`,
+      description,
+      images: coverImage ? [coverImage] : undefined,
     },
   };
 }
